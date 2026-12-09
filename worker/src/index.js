@@ -15,6 +15,7 @@ export default {
   const url=new URL(request.url);
   if(url.pathname==='/health' && request.method==='GET') return reply({ok:true,service:'pantomime-eitaa-worker'},200,headers);
   if(url.pathname==='/api/config' && request.method==='GET') return reply({categories:WORD_BANK.categories,words:[]},200,headers);
+  if(url.pathname==='/api/bank' && request.method==='GET') return reply(WORD_BANK,200,headers);
   if(url.pathname==='/api/word' && request.method==='GET') {
     const category=url.searchParams.get('category')||'';
     const difficulty=url.searchParams.get('difficulty')||'all';
