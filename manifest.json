@@ -1,0 +1,12 @@
+{
+  "name": "پانتومیم | مجموعه بازی‌های دورهمی",
+  "short_name": "پانتومیم",
+  "description": "پانتومیم و چند بازی گروهی برای دورهمی‌های دوستانه و خانوادگی",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0915",
+  "theme_color": "#100d20",
+  "icons": []
+}
