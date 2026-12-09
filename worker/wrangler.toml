@@ -1,6 +1,6 @@
-name = "pantomime-eitaa-worker"
+name = "pantomime-eitaa-api"
 main = "src/index.js"
-compatibility_date = "2026-12-08"
+compatibility_date = "2026-12-09"
 
 [vars]
-ALLOWED_ORIGIN = "https://YOUR-USERNAME.github.io"
+ALLOWED_ORIGIN = "https://mahdibaratis313.github.io"
