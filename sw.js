@@ -1,31 +1,50 @@
-const CACHE = "pantomime-eitaa-v4-final";
-const CORE = ["./", "./index.html", "./app.js", "./data/words.json", "./manifest.json"];
+const CACHE_NAME = "pantomime-eitaa-v4-final";
+const CORE_ASSETS = [
+  "./",
+  "./index.html",
+  "./app.js",
+  "./manifest.json",
+  "./data/words.json"
+];
+
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(async cache => {
-    await Promise.all(CORE.map(async path => {
-      try { const response = await fetch(path, {cache:"reload"}); if(response.ok) await cache.put(path,response); } catch(e) {}
-    }));
-    await self.skipWaiting();
-  }));
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(CORE_ASSETS))
+      .then(() => self.skipWaiting())
+  );
 });
-self.addEventListener("activate", event => event.waitUntil(
-  caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith("pantomime-") && k !== CACHE).map(k => caches.delete(k)))).then(()=>self.clients.claim())
-));
+
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
 self.addEventListener("fetch", event => {
-  const request=event.request, url=new URL(request.url);
-  if(request.method!=="GET" || url.origin!==location.origin) return;
-  if(request.mode==="navigate"){
-    event.respondWith(fetch(request).then(response=>{
-      if(response.ok){const copy=response.clone();caches.open(CACHE).then(c=>c.put("./index.html",copy));}
-      return response;
-    }).catch(()=>caches.match("./index.html")));
-    return;
-  }
-  event.respondWith(caches.match(request).then(cached=>{
-    const network=fetch(request).then(response=>{
-      if(response.ok){const copy=response.clone();caches.open(CACHE).then(c=>c.put(request,copy));}
-      return response;
-    });
-    return cached || network.catch(()=>caches.match("./index.html"));
-  }));
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+
+  // App shell and local assets: serve cached copy when offline.
+  event.respondWith(
+    caches.match(request).then(cached => {
+      if (cached) return cached;
+      return fetch(request).then(response => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+        }
+        return response;
+      }).catch(() => {
+        if (request.mode === "navigate") return caches.match("./index.html");
+        return new Response("این بخش هنوز روی دستگاه ذخیره نشده است.", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
+        });
+      });
+    })
+  );
 });
