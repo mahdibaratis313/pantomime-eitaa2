@@ -1,6 +1,0 @@
-name = "pantomime-eitaa-api"
-main = "src/index.js"
-compatibility_date = "2026-12-09"
-
-[vars]
-ALLOWED_ORIGIN = "https://mahdibaratis313.github.io"
