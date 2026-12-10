@@ -59,17 +59,54 @@ function validBank(x){
  x.words=flat;
  return true;
 }
-function normalizeBank(x){
- if(!x||typeof x!=='object')return null;
- const y=JSON.parse(JSON.stringify(x));
- if(!validBank(y))return null;
- return y;
+function normalizeBank(x){if(!x||typeof x!=='object')return null;return validBank(x)?x:null;}
+function loadWordBank(){state.data=normalizeBank(FALLBACK_BANK)||{categories:[],words:[]};state.wordBankSource='بانک داخلی';}
+function requestAppFullscreen(silent=false){
+ try{
+  if(EITAA){
+   if(EITAA.isFullscreen===true)return true;
+   if(typeof EITAA.requestFullscreen!=='function'){if(!silent)toast('این نسخه ایتا درخواست تمام‌صفحه را پشتیبانی نمی‌کند.');return false;}
+   EITAA.requestFullscreen();return true;
+  }
+  if(document.fullscreenElement)return true;
+  if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(()=>{if(!silent)toast('مرورگر اجازه فعال‌سازی تمام‌صفحه را نداد.');});return true;}
+  if(!silent)toast('تمام‌صفحه در این محیط پشتیبانی نمی‌شود.');return false;
+ }catch(e){console.warn('fullscreen request failed',e);if(!silent)toast('درخواست تمام‌صفحه ناموفق بود.');return false;}
 }
-function loadWordBank(){state.data=normalizeBank(FALLBACK_BANK)||FALLBACK_BANK;state.wordBankSource='بانک داخلی';}
-function requestAppFullscreen(silent=false){try{if(EITAA){if(typeof EITAA.requestFullscreen!=='function'){if(!silent)toast('این نسخه ایتا از تمام‌صفحه پشتیبانی نمی‌کند.');return false;}EITAA.requestFullscreen();return true;}if(document.fullscreenElement)return true;if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(()=>{if(!silent)toast('مرورگر اجازه تمام‌صفحه‌شدن نداد.');});return true;}if(!silent)toast('تمام‌صفحه در این محیط پشتیبانی نمی‌شود.');return false;}catch(e){console.warn('fullscreen request failed',e);if(!silent)toast('درخواست تمام‌صفحه ناموفق بود.');return false;}}
-function exitAppFullscreen(silent=false){try{if(EITAA&&typeof EITAA.exitFullscreen==='function'){EITAA.exitFullscreen();return true;}if(document.fullscreenElement&&document.exitFullscreen){document.exitFullscreen().catch(()=>{});return true;}return false;}catch(e){console.warn('fullscreen exit failed',e);if(!silent)toast('خروج از تمام‌صفحه انجام نشد.');return false;}}
-function bindFullscreenEvents(){document.addEventListener('fullscreenchange',()=>{if(!EITAA){const active=!!document.fullscreenElement;state.settings.fullscreen=active;const el=$('#fullscreenSetting');if(el)el.checked=active;save();}});if(!EITAA||typeof EITAA.onEvent!=='function')return;try{EITAA.onEvent('fullscreenChanged',()=>{const active=!!EITAA.isFullscreen;state.settings.fullscreen=active;const el=$('#fullscreenSetting');if(el)el.checked=active;save();});EITAA.onEvent('fullscreenFailed',event=>{console.warn('Eitaa fullscreen failed',event);if(state.settings.fullscreen){state.settings.fullscreen=false;save();const el=$('#fullscreenSetting');if(el)el.checked=false;toast('ایتا نتوانست حالت تمام‌صفحه را فعال کند؛ نسخه ایتا را بررسی کن.');}});}catch(e){console.warn('fullscreen events unavailable',e);}}
-async function init(){load();loadWordBank();if(EITAA){try{EITAA.ready();EITAA.expand();}catch(e){console.warn('Eitaa initialization failed',e);}}bindFullscreenEvents();if(EITAA&&state.settings.fullscreen)requestAppFullscreen(false);initBack();buildCategories();renderHomeStats();renderAchievements();renderSettings();renderTeams();if(state.game){go('game',false);$('#timerCaption').textContent='مسابقه قبلی بازیابی شد؛ برای ادامه نمایش چالش را بزن.';$('#revealWord').classList.remove('hidden');$('#correctWord').classList.add('hidden');$('#skipWord').classList.add('hidden');}if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});checkAchievements();}
+function exitAppFullscreen(silent=false){
+ try{
+  if(EITAA&&typeof EITAA.exitFullscreen==='function'){if(EITAA.isFullscreen!==true)return true;EITAA.exitFullscreen();return true;}
+  if(document.fullscreenElement&&document.exitFullscreen){document.exitFullscreen().catch(()=>{});return true;}return false;
+ }catch(e){console.warn('fullscreen exit failed',e);if(!silent)toast('خروج از تمام‌صفحه انجام نشد.');return false;}
+}
+function syncFullscreenState(){const active=EITAA?!!EITAA.isFullscreen:!!document.fullscreenElement;const el=$('#fullscreenSetting');if(el)el.checked=active;state.settings.fullscreen=active;save();}
+function bindFullscreenEvents(){
+ document.addEventListener('fullscreenchange',()=>{if(!EITAA)syncFullscreenState();});
+ if(!EITAA||typeof EITAA.onEvent!=='function')return;
+ try{
+  EITAA.onEvent('fullscreenChanged',()=>syncFullscreenState());
+  EITAA.onEvent('fullscreenFailed',event=>{
+   const code=event?.error||'';
+   if(EITAA.isFullscreen===true||code==='ALREADY_FULLSCREEN'){const el=$('#fullscreenSetting');if(el)el.checked=true;state.settings.fullscreen=true;save();return;}
+   console.warn('Eitaa fullscreen failed',event);state.settings.fullscreen=false;save();const el=$('#fullscreenSetting');if(el)el.checked=false;
+   if(code==='UNSUPPORTED')toast('این نسخه ایتا یا دستگاه از حالت تمام‌صفحه پشتیبانی نمی‌کند.');else toast('ایتا نتوانست حالت تمام‌صفحه را فعال کند. می‌توانی دوباره از تنظیمات تلاش کنی.');
+  });
+ }catch(e){console.warn('fullscreen events unavailable',e);}
+}
+async function init(){
+ load();
+ applyTheme();
+ renderSettings();
+ if(EITAA){try{EITAA.ready();EITAA.expand();}catch(e){console.warn('Eitaa initialization failed',e);}}
+ bindFullscreenEvents();initBack();renderHomeStats();renderAchievements();renderTeams();
+ if(state.game){go('game',false);$('#timerCaption').textContent='مسابقه قبلی بازیابی شد؛ برای ادامه نمایش چالش را بزن.';$('#revealWord').classList.remove('hidden');$('#correctWord').classList.add('hidden');$('#skipWord').classList.add('hidden');}
+ setTimeout(()=>{
+  loadWordBank();buildCategories();
+  if(EITAA&&state.settings.fullscreen&&!EITAA.isFullscreen)requestAppFullscreen(true);
+  if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  checkAchievements();
+ },0);
+}
 function categories(){return state.data.categories||[];}
 function allWords(){const seen=new Set(),out=[];for(const w of [...(state.data.words||[]),...state.custom.filter(w=>w.enabled!==false)]){const k=wordKey(w.word);if(!k||seen.has(k))continue;seen.add(k);out.push(w);}return out;}
 function mergeBanks(primary,secondary){const cats=[...(primary?.categories||[])],catIds=new Set(cats.map(c=>String(c.id)));for(const c of secondary?.categories||[])if(!catIds.has(String(c.id))){cats.push(c);catIds.add(String(c.id));}const words=[],seen=new Set();for(const w of [...(primary?.words||[]),...(secondary?.words||[])]){const k=wordKey(w.word);if(!k||seen.has(k)||!catIds.has(String(w.category)))continue;seen.add(k);words.push(w);}return {version:secondary?.version||primary?.version||'1.0.0',categories:cats,words};}
